@@ -1,0 +1,155 @@
+[
+  {
+    "id": "mqtt-in",
+    "type": "mqtt in",
+    "z": "flow1",
+    "name": "AWS IoT In",
+    "topic": "plant/lineA/station1/telemetry",
+    "qos": "1",
+    "datatype": "auto",
+    "broker": "aws-broker",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "x": 140,
+    "y": 140,
+    "wires": [
+      [
+        "json",
+        "debug"
+      ]
+    ]
+  },
+  {
+    "id": "json",
+    "type": "json",
+    "z": "flow1",
+    "name": "Parse JSON",
+    "property": "payload",
+    "action": "",
+    "pretty": false,
+    "x": 360,
+    "y": 140,
+    "wires": [
+      [
+        "function"
+      ]
+    ]
+  },
+  {
+    "id": "function",
+    "type": "function",
+    "z": "flow1",
+    "name": "Temp series",
+    "func": "msg.topic = 'temp_c';\nmsg.payload = msg.payload.sensors && msg.payload.sensors.temp_c;\nreturn msg;",
+    "outputs": 1,
+    "noerr": 0,
+    "initialize": "",
+    "libs": [],
+    "x": 560,
+    "y": 140,
+    "wires": [
+      [
+        "chart"
+      ]
+    ]
+  },
+  {
+    "id": "chart",
+    "type": "ui_chart",
+    "z": "flow1",
+    "name": "Temperature",
+    "group": "ui-group",
+    "order": 1,
+    "width": 0,
+    "height": 0,
+    "label": "Temperature (\u00b0C)",
+    "chartType": "line",
+    "legend": "false",
+    "xformat": "HH:mm:ss",
+    "interpolate": "linear",
+    "nodata": "",
+    "dot": false,
+    "links": false,
+    "useOneColor": false,
+    "useUTC": false,
+    "colors": [
+      "#1f77b4",
+      "#aec7e8",
+      "#ff7f0e"
+    ],
+    "outputs": 1,
+    "useDifferentColor": false,
+    "className": "",
+    "x": 790,
+    "y": 140,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "debug",
+    "type": "debug",
+    "z": "flow1",
+    "name": "Raw",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 360,
+    "y": 200,
+    "wires": []
+  },
+  {
+    "id": "aws-broker",
+    "type": "mqtt-broker",
+    "name": "AWS IoT Core",
+    "broker": "YOUR_IOT_ENDPOINT_HERE",
+    "port": "8883",
+    "tls": "aws-tls",
+    "clientid": "plc-01",
+    "usetls": true,
+    "protocolVersion": "4",
+    "keepalive": "60",
+    "cleansession": true,
+    "birthTopic": "",
+    "birthQos": "0",
+    "birthPayload": "",
+    "closeTopic": "",
+    "closePayload": "",
+    "willTopic": "",
+    "willQos": "0",
+    "willPayload": ""
+  },
+  {
+    "id": "aws-tls",
+    "type": "tls-config",
+    "name": "AWS TLS",
+    "cert": "/path/to/certificate.pem.crt",
+    "key": "/path/to/private.pem.key",
+    "ca": "/path/to/AmazonRootCA1.pem",
+    "verifyservercert": true
+  },
+  {
+    "id": "ui-group",
+    "type": "ui_group",
+    "name": "Telemetry",
+    "tab": "ui-tab",
+    "order": 1,
+    "disp": true,
+    "width": "6",
+    "collapse": false
+  },
+  {
+    "id": "ui-tab",
+    "type": "ui_tab",
+    "name": "Dashboard",
+    "icon": "dashboard",
+    "disabled": false,
+    "hidden": false
+  }
+]

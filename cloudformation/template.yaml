@@ -1,0 +1,112 @@
+
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >
+  Minimal pipeline: IoT Rule -> Kinesis Firehose -> S3 for telemetry landing.
+  Creates named IAM role for IoT Rule. Provide small buffers for quick testing.
+
+Parameters:
+  FirehoseBufferIntervalSeconds:
+    Type: Number
+    Default: 60
+    MinValue: 60
+    MaxValue: 900
+  FirehoseBufferSizeMB:
+    Type: Number
+    Default: 5
+    MinValue: 1
+    MaxValue: 128
+
+Resources:
+  DataBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+
+  FirehoseRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: scada-starters-firehose-role
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: firehose.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: firehose-to-s3
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - s3:AbortMultipartUpload
+                  - s3:GetBucketLocation
+                  - s3:GetObject
+                  - s3:ListBucket
+                  - s3:ListBucketMultipartUploads
+                  - s3:PutObject
+                Resource:
+                  - !GetAtt DataBucket.Arn
+                  - !Sub '${DataBucket.Arn}/*'
+
+  DeliveryStream:
+    Type: AWS::KinesisFirehose::DeliveryStream
+    Properties:
+      DeliveryStreamType: DirectPut
+      S3DestinationConfiguration:
+        BucketARN: !GetAtt DataBucket.Arn
+        BufferingHints:
+          IntervalInSeconds: !Ref FirehoseBufferIntervalSeconds
+          SizeInMBs: !Ref FirehoseBufferSizeMB
+        CompressionFormat: GZIP
+        RoleARN: !GetAtt FirehoseRole.Arn
+        Prefix: !Sub 'telemetry/year=!{timestamp:YYYY}/month=!{timestamp:MM}/day=!{timestamp:dd}/'
+
+  IoTRuleRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: scada-starters-iotrule-role
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: iot.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: iot-to-firehose
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - firehose:PutRecord
+                  - firehose:PutRecordBatch
+                Resource: !GetAtt DeliveryStream.Arn
+
+  TelemetryRule:
+    Type: AWS::IoT::TopicRule
+    Properties:
+      RuleName: scada_starters_telemetry_to_s3
+      TopicRulePayload:
+        Sql: "SELECT * FROM 'plant/lineA/station1/telemetry'"
+        AwsIotSqlVersion: 2016-03-23
+        Actions:
+          - Firehose:
+              DeliveryStreamName: !Ref DeliveryStream
+              RoleArn: !GetAtt IoTRuleRole.Arn
+              Separator: "\n"
+              BatchMode: true
+        RuleDisabled: false
+
+Outputs:
+  BucketName:
+    Value: !Ref DataBucket
+    Description: S3 bucket where telemetry lands
+  TopicRuleName:
+    Value: !Ref TelemetryRule
+    Description: IoT Rule that ships telemetry to Firehose/S3
